@@ -33,7 +33,8 @@ def browser_worker():
                     data.get('expiry_month', ''),
                     data.get('expiry_year', ''),
                     data.get('cvv', ''),
-                    data.get('refresh_interval', 5)
+                    data.get('refresh_interval', 5),
+                    data.get('action_delay', 500)
                 )
                 root.after(0, callback_success)
             
@@ -71,20 +72,24 @@ def on_connect_success():
     messagebox.showinfo("Success", "Berhasil tersambung ke browser Anda!")
 
 def on_error(e):
+    if not root.winfo_exists(): return
     status_label.config(text="Status: Terjadi Kesalahan.", fg="red")
     messagebox.showerror("Error", str(e))
 
 def on_reset_success():
+    if not root.winfo_exists(): return
     btn_submit.config(state=tk.DISABLED, text="Proses Tiket")
     status_label.config(text="Status: Browser dimatikan.", fg="gray")
     messagebox.showinfo("Success", "Bot dan Browser berhasil di-reset!")
 
 def on_stop_success():
+    if not root.winfo_exists(): return
     btn_submit.config(state=tk.NORMAL, text="Proses Tiket")
     status_label.config(text="Status: Bot berhenti.", fg="orange")
     messagebox.showinfo("Stopped", "Otomasi bot dihentikan.")
 
 def on_execute_success():
+    if not root.winfo_exists(): return
     btn_submit.config(state=tk.NORMAL, text="Proses Tiket")
     status_label.config(text="Status: Selesai / Terhenti.", fg="green")
     messagebox.showinfo("Success", "Bot telah memproses tiket!")
@@ -129,19 +134,27 @@ def submit():
     except:
         refresh_interval = 5
 
+    try:
+        action_delay = int(entry_action_delay.get().strip())
+    except:
+        action_delay = 500
+
     btn_submit.config(state=tk.DISABLED, text="Mencari Tiket...")
     data = {
         "card_number": card,
         "expiry_month": month,
         "expiry_year": year,
         "cvv": cvv,
-        "refresh_interval": refresh_interval
+        "refresh_interval": refresh_interval,
+        "action_delay": action_delay
     }
     browser_queue.put(("EXECUTE", data, on_execute_success, on_error))
 
 def stop_bot():
-    status_label.config(text="Status: Menghentikan bot...", fg="orange")
-    browser_queue.put(("STOP", {}, on_stop_success, on_error))
+    from customer import stop_war_bot
+    stop_war_bot()  # Langsung set flag, tidak perlu queue
+    status_label.config(text="Status: Sinyal stop dikirim...", fg="orange")
+    on_stop_success()
 
 def reset_bot():
     if messagebox.askyesno("Confirm", "Ini akan menutup browser dan meriset bot. Lanjutkan?"):
@@ -151,7 +164,7 @@ def reset_bot():
 # --- GUI Layout ---
 
 root = tk.Tk()
-root.title("Test War Bot - Active Browser Support")
+root.title("BOT TXCRFT - Active Browser Support")
 root.geometry("480x700")
 
 # --- Container Scrollable ---
@@ -177,7 +190,7 @@ frame_url.pack(padx=20, pady=10, fill="x")
 
 tk.Label(frame_url, text="Ticket Area URLs (Satu per baris):").pack(anchor="w")
 entry_ticket_url = tk.Text(frame_url, width=50, height=4)
-entry_ticket_url.insert("1.0", "https://tixcraft.com/ticket/area/26_btskns/22763")
+entry_ticket_url.insert("1.0", "https://tixcraft.com/ticket/area/26_btskns/22510\nhttps://tixcraft.com/ticket/area/26_btskns/22763")
 entry_ticket_url.pack(fill="x", pady=2)
 
 # Settings
@@ -200,9 +213,17 @@ tk.OptionMenu(frame_settings, selected_browser, *available).pack(fill="x", pady=
 tk.Button(frame_settings, text="Buka Browser Baru (Bot Profile)", command=launch_new).pack(fill="x", pady=5)
 
 tk.Label(frame_settings, text="Refresh Interval (Detik):").pack(anchor="w", pady=(10,0))
-entry_refresh = tk.Entry(frame_settings, width=10)
+frame_sub_settings = tk.Frame(frame_settings)
+frame_sub_settings.pack(anchor="w", fill="x")
+
+entry_refresh = tk.Entry(frame_sub_settings, width=10)
 entry_refresh.insert(0, "5")
-entry_refresh.pack(anchor="w", pady=2)
+entry_refresh.pack(side="left", pady=2)
+
+tk.Label(frame_sub_settings, text=" | Action Delay (ms):").pack(side="left", padx=(5,0))
+entry_action_delay = tk.Entry(frame_sub_settings, width=10)
+entry_action_delay.insert(0, "500")
+entry_action_delay.pack(side="left", pady=2)
 
 status_label = tk.Label(frame_settings, text="Status: Menunggu instruksi", fg="gray", font=("Arial", 9, "italic"))
 status_label.pack(anchor="w", pady=5)
